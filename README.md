@@ -8,6 +8,8 @@ Features
 
 Strict role separation: The Orchestrator runs in read-only mode and cannot modify files or execute shell commands; the Worker has the full coding toolset but cannot spawn subagents.
 
+One worker at a time: The bundle sets `maxActiveSubagents: 1` on the Host's `subagent` plugin, so at most one worker can be live per subagent tree. A second spawn attempt is rejected by the runtime (ACTIVATION_LIMIT_REACHED) until the active worker finishes. Because this is set on the Host plugin, it applies profile-wide, not just to Orchestrator sessions; it is a compositional default that you can override in your plugin settings.
+
 Composer worker-model selector: A compact menu next to the main model selector lets you pick a separate model for new workers (or inherit the orchestrator's model).
 
 Worker context indicator: A ring and percentage showing remaining context for the active or most recent worker, with a per-worker token breakdown on hover.
@@ -18,7 +20,7 @@ Presets
 
 Orchestrator (orchestrator)
 
-Plans the work, breaks down tasks, delegates implementation to workers, verifies results, and delivers the final report.
+Plans the work, breaks down tasks, delegates implementation to workers, verifies results, and delivers the final report. Its prompt enforces a single-worker policy: only one worker runs at a time, and the orchestrator waits for the active worker to complete before starting the next stage.
 
 Available: Read-only file access and workspace search (tool-fs read-only, tool-fs-search), subagent delegation and control (subagent, tool-subagent-control), clarifying questions (ask_user_question), task list (todo), result presentation (present), and context compaction.
 
@@ -54,6 +56,8 @@ Context-aware delegation
 
 The Orchestrator prompt is tuned for a worker context window of about 84k tokens. It breaks large tasks into small, atomic steps, delegates only one narrow step per worker call (one module, script, or file group at a time), and passes only the exact file paths needed for that step rather than asking the worker to explore the whole project. After verifying a step, it starts a fresh worker for the next stage; `send_message` is used with the same worker only to clarify or correct its current step.
 
+Delegation is serialized: the bundle's `maxActiveSubagents: 1` on the Host `subagent` plugin means only one worker can be live at a time — a second spawn is rejected by the runtime until the current worker finishes. Note that because this limit is set on the Host plugin rather than inside the preset, it applies to the whole profile, not only Orchestrator sessions; it is a compositional default you can override in your plugin settings.
+
 Worker Context Indicator
 
 Next to the Worker model selector in an Orchestrator session, a small ring and percentage display the remaining context of the active (or most recent) worker. Hovering over it lists all direct workers in the session with their remaining percentage and approximate token counts.
@@ -71,6 +75,8 @@ Profile-wide worker model: The composer selector updates the Host's Default Suba
 Permissions fixed at launch: Enable the access mode the worker needs on the orchestrator session before delegating.
 
 No nested delegation: Workers cannot spawn subagents or call ask_user_question; questions and blockers are returned to the orchestrator.
+
+Single live worker: With `maxActiveSubagents: 1` set on the Host `subagent` plugin, a worker spawn while another worker is still live is rejected by the runtime (ACTIVATION_LIMIT_REACHED). This applies profile-wide because it is a Host plugin setting, not a per-session preset value; override it in your plugin settings if you need parallel workers.
 
 Preset editing: Presets are configured in cordis.patch.yml within this bundle (the Web preset page is read-only).
 
