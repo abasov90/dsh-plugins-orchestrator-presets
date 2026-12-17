@@ -14,15 +14,17 @@ Composer worker-model selector: A compact menu next to the main model selector l
 
 Worker context indicator: A ring and percentage showing remaining context for the active or most recent worker, with a per-worker token breakdown on hover.
 
+Delegation mode switch: In the Orchestrator's main model menu, choose between the latest Reuse worker policy and the previous Fresh worker per step policy. The choice applies to the Orchestrator prompt, the Worker prompt, and the Orchestrator's Todo-tool availability.
+
 Built-in localization: Supports English, Russian, and Chinese UI copy.
 
 Presets
 
 Orchestrator (orchestrator)
 
-Plans the work, breaks down tasks, delegates implementation to workers, verifies results, and delivers the final report. Its prompt enforces a single-worker policy: only one worker runs at a time, and the orchestrator waits for the active worker to complete before sending the next step or starting another worker. Related steps and follow-ups reuse the same worker via `send_message`.
+Plans the work, breaks down tasks, delegates implementation to workers, verifies results, and delivers the final report. Its prompt enforces a single-worker policy: only one worker runs at a time, and the orchestrator waits for the active worker to complete before sending the next step or starting another worker. The default Reuse worker mode sends related steps and follow-ups to the same worker via `send_message`; the optional Fresh worker per step mode restores the previous per-step flow.
 
-Available: Read-only file access and workspace search (tool-fs read-only, tool-fs-search), subagent delegation and control (subagent, tool-subagent-control), clarifying questions (ask_user_question), result presentation (present), and context compaction.
+Available: Read-only file access and workspace search (tool-fs read-only, tool-fs-search), subagent delegation and control (subagent, tool-subagent-control), clarifying questions (ask_user_question), result presentation (present), and context compaction. The `todo_write` tool is exposed in Fresh worker per step mode and masked from the Orchestrator in Reuse worker mode.
 
 Restricted: No file writing/editing and no shell execution.
 
@@ -36,7 +38,7 @@ Restricted: Cannot delegate to other agents or ask the user directly.
 
 Installation
 
-Clone or download this repository.
+Clone or download this repository and install its dependencies (`npm install` or `pnpm install`).
 
 Add the bundle directory as a local plugin in DeepSeek Harness (requires dsh ^0.3.0-rc.2).
 
@@ -52,11 +54,15 @@ Before delegating, enable the required access mode on the orchestrator session�
 
 Send your task to the orchestrator. It will call subagent to launch a worker with the full task prompt, verify the outcome, and report back.
 
-Delegation and acceptance
+Delegation modes
 
-The Orchestrator prompt treats the worker's context window as small (~84k tokens). It breaks work into small, atomic steps and passes only the exact paths needed for the current step. Codebase discovery is delegated to the worker rather than performed by the Orchestrator. Related steps and follow-ups reuse the same worker via `send_message`; a new worker is spawned only for an unrelated task or when the existing worker's context is nearly full.
+Open the main model menu in an Orchestrator session and use the Orchestrator delegation switch. It is profile-wide and saved in the bundle's `mode` configuration.
 
-Delegation prompts are telegraphic bullet lists covering goal, target paths, and the exact verification command, with no code snippets. Worker answers must include the verification command and its status plus `git diff --stat`. For code-change steps, a successful build/test and a clean, scoped diff-stat are sufficient for acceptance without reading files. The Orchestrator uses read-only tools only when the worker's report is contradictory, and its final user reports stay under five concise bullets.
+Reuse worker (default, `reuse`) — the latest policy. Codebase discovery is delegated to the worker, and read-only file tools are used only if the worker's report is contradictory. Related steps and follow-ups reuse the same worker via `send_message`; a new worker is spawned only for an unrelated task or when the existing worker's context is nearly full. Delegation prompts are telegraphic bullet lists covering goal, target paths, and the exact verification command, with no code snippets. Worker answers include the verification command and its status plus `git diff --stat`; a successful build/test and a clean, scoped diff-stat are sufficient for acceptance without reading files. The Orchestrator's final reports stay under five concise bullets and its `todo_write` tool is masked.
+
+Fresh worker per step (previous, `fresh`) — restores the earlier policy. The Orchestrator may inspect files read-only to verify the worker's claims, and `todo_write` is available. The worker still has a small ~84k-token context: work is split into small, atomic steps, only the exact paths for a step are passed, and after a step is verified a fresh worker is started for the next stage. `send_message` is reserved for clarifying or correcting the current step. Worker answers return the result, changed files, checks, and blockers without the strict verification-command and diff-stat format.
+
+Once a session has been created with this version of the bundle, switching modes updates the active prompts and tool mask from the next model step. Sessions created under an earlier bundle revision keep the prompt and tool composition they started with; start a new Orchestrator session to opt into the switch.
 
 Delegation is serialized: the bundle's `maxActiveSubagents: 1` on the Host `subagent` plugin means only one worker can be live at a time — a second spawn is rejected by the runtime until the current worker finishes. Note that because this limit is set on the Host plugin rather than inside the preset, it applies to the whole profile, not only Orchestrator sessions; it is a compositional default you can override in your plugin settings.
 
@@ -83,3 +89,5 @@ Single live worker: With `maxActiveSubagents: 1` set on the Host `subagent` plug
 Preset editing: Presets are configured in cordis.patch.yml within this bundle (the Web preset page is read-only).
 
 Composer width: In an Orchestrator session the Worker selector stretches over the free space after the access chip and yields its own label and model name when space runs out, so the main model name is not collapsed into the icon-only model trigger.
+
+Existing sessions after an update: Prompt and tool changes are applied to new preset revisions. Sessions opened before this bundle update keep their earlier static prompts and tool set; a new Orchestrator session is required once to use the delegation switch.

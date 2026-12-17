@@ -39,6 +39,14 @@ window.__ModuleLoader__.load({
       saving: '正在保存…',
       unavailable: '不可用',
       notWritable: '此设置不可写。',
+      modeLabel: '编排器委派',
+      modeReuse: '复用执行者',
+      modeFresh: '每步新建执行者',
+      modeAriaReuse: '编排器委派：复用执行者',
+      modeAriaFresh: '编排器委派：每步新建执行者',
+      modeReuseTitle: '当前为新逻辑：相关步骤和后续消息复用同一执行者；仅转到无关任务或上下文将满时新建。',
+      modeFreshTitle: '当前为旧逻辑：验证一步后新建执行者；编排器可自行只读检查，并可使用 todo_write。',
+      modeSaveError: '无法更改逻辑：{message}',
     };
 
     const en = {
@@ -62,6 +70,14 @@ window.__ModuleLoader__.load({
       saving: 'Saving…',
       unavailable: 'Unavailable',
       notWritable: 'This setting is not writable.',
+      modeLabel: 'Orchestrator delegation',
+      modeReuse: 'Reuse worker',
+      modeFresh: 'Fresh worker per step',
+      modeAriaReuse: 'Orchestrator delegation: reuse worker',
+      modeAriaFresh: 'Orchestrator delegation: fresh worker per step',
+      modeReuseTitle: 'Latest policy: reuse the same worker via send_message for related steps and follow-ups; spawn a new worker only for unrelated work or when its context is nearly full.',
+      modeFreshTitle: 'Previous policy: start a fresh worker after each verified step; the orchestrator may inspect files read-only and use todo_write.',
+      modeSaveError: 'Could not change delegation mode: {message}',
     };
 
     const ru = {
@@ -85,6 +101,14 @@ window.__ModuleLoader__.load({
       saving: 'Сохранение…',
       unavailable: 'Недоступно',
       notWritable: 'Эта настройка недоступна для записи.',
+      modeLabel: 'Логика оркестратора',
+      modeReuse: 'Переиспользовать воркера',
+      modeFresh: 'Новый воркер на шаг',
+      modeAriaReuse: 'Логика оркестратора: переиспользовать воркера',
+      modeAriaFresh: 'Логика оркестратора: новый воркер на каждый шаг',
+      modeReuseTitle: 'Новая логика: связанные шаги и уточнения идут через send_message одному воркеру; новый воркер — только для другой задачи или при почти полном контексте.',
+      modeFreshTitle: 'Прежняя логика: после проверки шага запускается новый воркер; оркестратор может сам читать файлы и использовать todo_write.',
+      modeSaveError: 'Не удалось изменить логику: {message}',
     };
 
     const CSS = `
@@ -179,6 +203,39 @@ window.__ModuleLoader__.load({
       .owm-context-ring-fill { fill: none; stroke: currentColor; transition: stroke-dasharray 200ms ease; }
       .owm-context-text { white-space: nowrap; }
       @media (max-width: 760px) { .owm-context-text { display: none; } }
+    `;
+
+    const MODE_CSS = `
+      .owm-mode {
+        box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: space-between;
+        gap: 10px; min-height: 40px; margin-top: 4px; padding: 6px 8px; border: none;
+        border-radius: var(--dsw-radius-md, 10px); background: transparent; color: var(--dsw-alias-label-primary, #111);
+        font: inherit; text-align: left; cursor: pointer;
+      }
+      @media (hover: hover) {
+        .owm-mode:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12)); }
+      }
+      .owm-mode:focus-visible {
+        outline: none; background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.12));
+        box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary, #4c6ef5));
+      }
+      .owm-mode:disabled { opacity: 0.55; cursor: default; }
+      .owm-mode-copy { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; }
+      .owm-mode-label { font-size: 13px; line-height: 18px; }
+      .owm-mode-value {
+        overflow: hidden; color: var(--dsw-alias-label-secondary, #666); font-size: 11px; line-height: 16px;
+        text-overflow: ellipsis; white-space: nowrap;
+      }
+      .owm-mode-track {
+        position: relative; flex: 0 0 auto; width: 28px; height: 16px; border-radius: 999px;
+        background: var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.4)); transition: background 120ms ease;
+      }
+      .owm-mode-track[data-checked] { background: var(--dsw-alias-brand-primary, #4c6ef5); }
+      .owm-mode-thumb {
+        position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+        background: var(--dsw-alias-bg-layer-1, #fff); transition: transform 120ms ease;
+      }
+      .owm-mode-track[data-checked] .owm-mode-thumb { transform: translateX(12px); }
     `;
 
     function useFormSnapshot(form) {
@@ -699,6 +756,58 @@ window.__ModuleLoader__.load({
       return h(React.Fragment, null, children);
     }
 
+    function OrchestratorModeOption({
+      t, modeForm, sessionId, useSession, useSessions, locked, reportFailure,
+    }) {
+      const subagent = typeof useSession === 'function' ? useSession(snapshot => snapshot.subagent) : null;
+      const sessionList = typeof useSessions === 'function' ? useSessions(state => state) : undefined;
+      const presetValues = sessionList?.byId?.[sessionId]?.projectionValues;
+      const preset = typeof presetValues?.agentPreset === 'string' ? presetValues.agentPreset : undefined;
+      const hidden = (subagent !== null && subagent !== undefined) || preset !== 'orchestrator';
+      const formState = useFormSnapshot(modeForm);
+      const [saving, setSaving] = useState(false);
+      if (hidden || formState?.status !== 'ready') return null;
+
+      const reuse = formState.value?.mode !== 'fresh';
+      const writable = formState.writable !== false;
+      const disabled = locked || saving || !writable;
+      const toggle = async () => {
+        if (disabled) return;
+        setSaving(true);
+        try {
+          const accepted = await modeForm.set('mode', reuse ? 'fresh' : 'reuse');
+          if (!accepted) reportFailure(t('saveRefused'));
+        } catch (error) {
+          reportFailure(t('modeSaveError', { message: error instanceof Error ? error.message : String(error) }));
+        } finally {
+          setSaving(false);
+        }
+      };
+      const aria = reuse ? t('modeAriaReuse') : t('modeAriaFresh');
+
+      return h(React.Fragment, null,
+        h('style', null, MODE_CSS),
+        h('button', {
+          type: 'button',
+          role: 'switch',
+          className: 'owm-mode',
+          'aria-checked': reuse,
+          'aria-label': aria,
+          'aria-busy': saving ? 'true' : undefined,
+          title: reuse ? t('modeReuseTitle') : t('modeFreshTitle'),
+          disabled,
+          onClick: () => { void toggle(); },
+        },
+        h('span', { className: 'owm-mode-copy' },
+          h('span', { className: 'owm-mode-label' }, t('modeLabel')),
+          h('span', { className: 'owm-mode-value' }, t(reuse ? 'modeReuse' : 'modeFresh'))),
+        h('span', {
+          className: 'owm-mode-track',
+          'data-checked': reuse ? '' : undefined,
+          'aria-hidden': true,
+        }, h('span', { className: 'owm-mode-thumb' }))));
+    }
+
     return {
       inject: ['slots', 'locale', 'remote', 'remote.models', 'configForms', 'sessions'],
       apply(ctx) {
@@ -708,6 +817,7 @@ window.__ModuleLoader__.load({
           'orchestrator-presets: worker model copy',
         );
         const form = ctx.configForms.get(FORM_NS);
+        const modeForm = ctx.configForms.get('orchestrator-presets-ui');
         const loadModels = () => ctx.remote.models.catalog();
         const refreshWorkerProjection = workerId => ctx.sessions.refreshProjections(workerId);
         ctx.effect(
@@ -720,6 +830,17 @@ window.__ModuleLoader__.load({
             inject: () => ({ form, loadModels, refreshWorkerProjection }),
           }, WorkerModelSeat))),
           'orchestrator-presets: composer worker model selector',
+        );
+        ctx.effect(
+          () => ctx.configForms.whileServed(['orchestrator-presets-ui'], () => ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
+            name: 'conversation.input.model.options',
+            id: 'orchestrator-presets-mode',
+            order: -10,
+            label: () => t('modeLabel'),
+            locale: NS,
+            inject: () => ({ modeForm }),
+          }, OrchestratorModeOption))),
+          'orchestrator-presets: delegation mode switch',
         );
       },
     };
