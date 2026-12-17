@@ -88,9 +88,9 @@ window.__ModuleLoader__.load({
     };
 
     const CSS = `
-      .owm-root { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+      .owm-root { position: relative; display: inline-flex; align-items: center; min-width: 0; flex: 0 1 auto; }
       .owm-trigger {
-        display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 260px; height: 28px;
+        display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 200px; height: 28px;
         padding: 0 4px 0 8px; border: none; border-radius: var(--dsw-radius-sm, 6px); background: transparent;
         color: var(--dsw-alias-label-secondary, #555); font: inherit; font-size: 13px; line-height: 20px;
         cursor: pointer;
@@ -109,7 +109,24 @@ window.__ModuleLoader__.load({
         flex: 0 0 auto; color: var(--dsw-alias-label-caption, #777); display: block; transition: transform 120ms ease;
       }
       .owm-chevron[data-open] { transform: rotate(180deg); }
-      @media (max-width: 620px) { .owm-trigger-label { display: none; } }
+      /* The stretched trigger lets its model name ellipsize; drop its label
+         first on narrow rows so the name keeps the room and the orchestrator's
+         model seat never has to collapse. The tooltip and menu still name the
+         worker model when the trigger runs out of text space. */
+      @container (max-width: 760px) { .owm-trigger-label { display: none; } }
+      /* The composer row pins its controls to the right and leaves a gap after
+         the access chip. While this seat is mounted, the plugin marks the row
+         and lets its trailing group grow, so the Worker selector stretches over
+         that gap and yields text before the main model seat does. The marker
+         classes of the core are CSS-module hashes, so the DOM attributes are
+         the stable seam. */
+      @media (min-width: 640px) { [data-owm-row] { flex-wrap: nowrap; } }
+      [data-owm-row] > [data-owm-trailing] { flex: 1 1 auto; min-width: 0; margin-left: 0; }
+      [data-owm-row] [data-owm-controls] { flex: 1 1 auto; min-width: 0; }
+      [data-owm-row] [data-owm-controls] .owm-root { flex: 1 1 auto; min-width: 0; }
+      [data-owm-row] [data-owm-controls] .owm-trigger { flex: 1 1 auto; min-width: 0; max-width: none; }
+      [data-owm-row] [data-owm-controls] .owm-chevron { margin-left: auto; }
+      [data-owm-row] [data-owm-controls] > [data-slot="conversation.input.model"] > * { flex: 0 0 auto; }
       .owm-menu {
         box-sizing: border-box; position: fixed; z-index: 1100; width: min(280px, calc(100vw - 24px));
         overflow-y: auto; padding: 4px; border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.24));
@@ -253,8 +270,11 @@ window.__ModuleLoader__.load({
       const sessionList = typeof useSessions === 'function' ? useSessions(state => state) : undefined;
       const presetValues = sessionList?.byId?.[sessionId]?.projectionValues;
       const preset = typeof presetValues?.agentPreset === 'string' ? presetValues.agentPreset : undefined;
+      // The worker model is only meaningful where there are two roles to
+      // configure: the Orchestrator preset. Standard, Chat, Minimal, and the
+      // Worker preset itself show the single main model selector only.
       const hidden = (subagent !== null && subagent !== undefined)
-        || preset === 'chat' || preset === 'minimal';
+        || preset !== 'orchestrator';
       const formState = useFormSnapshot(form);
       const [groups, setGroups] = useState([]);
       const [loadStatus, setLoadStatus] = useState('idle');
@@ -270,6 +290,31 @@ window.__ModuleLoader__.load({
       const focusOnOpen = useRef(false);
       const menuId = useId();
       const Portal = useDocumentPortal();
+
+      // Mark the composer ancestors while the Worker seat is visible, so the
+      // selector can stretch over the empty space after the access chip. The
+      // core row owns the layout; the attributes only give the stylesheet a
+      // stable seam on class names that are CSS-module hashes.
+      useLayoutEffect(() => {
+        if (hidden) return;
+        const root = rootRef.current;
+        const card = root?.closest('[data-composer-card]') ?? null;
+        if (!root || !card) return;
+        const chain = [];
+        for (let node = root; node && node !== card; node = node.parentElement) chain.push(node);
+        const row = chain[chain.length - 1];
+        const trailing = chain[chain.length - 2];
+        const controls = chain[chain.length - 3];
+        if (!row || !trailing || !controls) return;
+        row.setAttribute('data-owm-row', '');
+        trailing.setAttribute('data-owm-trailing', '');
+        controls.setAttribute('data-owm-controls', '');
+        return () => {
+          row.removeAttribute('data-owm-row');
+          trailing.removeAttribute('data-owm-trailing');
+          controls.removeAttribute('data-owm-controls');
+        };
+      }, [hidden]);
 
       const ready = formState?.status === 'ready';
       const writable = ready && formState.writable !== false;

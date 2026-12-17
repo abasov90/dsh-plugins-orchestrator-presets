@@ -44,7 +44,7 @@ Usage
 
 Start a new session and select the Orchestrator preset (optionally set it as default in Settings → General).
 
-Choose your main model for the Orchestrator in the composer, and use the adjacent Worker selector to pick a model for new workers (e.g., a local model or Same as orchestrator).
+Choose your main model for the Orchestrator in the composer, and use the adjacent Worker selector to pick a model for new workers (e.g., a local model or Same as orchestrator). The Worker selector appears only in the Orchestrator preset; Standard, Chat, Minimal, and Worker sessions keep the single main model selector.
 
 Before delegating, enable the required access mode on the orchestrator session—child permissions are inherited and fixed when a worker starts.
 
@@ -52,13 +52,13 @@ Send your task to the orchestrator. It will call subagent to launch a worker wit
 
 Worker Context Indicator
 
-Next to the Worker model selector in a root session, a small ring and percentage display the remaining context of the active (or most recent) worker. Hovering over it lists all direct workers in the session with their remaining percentage and approximate token counts.
+Next to the Worker model selector in an Orchestrator session, a small ring and percentage display the remaining context of the active (or most recent) worker. Hovering over it lists all direct workers in the session with their remaining percentage and approximate token counts.
 
 Reads the contextPressure projection of each worker session.
 
 Appears once a worker reports token usage and a context window (for local providers, make sure the context window size is configured in DSH model settings).
 
-Hidden in child sessions and in chat / minimal presets.
+Hidden in child sessions and outside the Orchestrator preset (Standard, Chat, Minimal, and Worker sessions).
 
 Limitations
 
@@ -69,3 +69,5 @@ Permissions fixed at launch: Enable the access mode the worker needs on the orch
 No nested delegation: Workers cannot spawn subagents or call ask_user_question; questions and blockers are returned to the orchestrator.
 
 Preset editing: Presets are configured in cordis.patch.yml within this bundle (the Web preset page is read-only).
+
+Composer width: In an Orchestrator session the Worker selector stretches over the free space after the access chip and yields its own label and model name when space runs out, so the main model name is not collapsed into the icon-only model trigger.

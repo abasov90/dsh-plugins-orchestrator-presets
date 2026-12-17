@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Orchestrator and worker presets",
-    "description": "Adds the Orchestrator and Worker agent presets for strict role separation, a Worker model selector in the composer, and a live remaining-context indicator for worker subagents."
+    "description": "Adds the Orchestrator and Worker agent presets for strict role separation, a Worker model selector in the Orchestrator composer, and a live remaining-context indicator for worker subagents."
   }
 }
