@@ -1,2 +1,71 @@
-# dsh-plugins-orchestrator-presets
-Orchestrator &amp; Worker agent presets for DeepSeek Harness with strict role separation, a composer worker-model selector, and a live worker context indicator.
+DSH Orchestrator Presets
+
+A plugin bundle for DeepSeek Harness (DSH) that adds Orchestrator and Worker agent presets with strict role separation, a composer worker-model selector, and a live worker context indicator.
+
+Ideal for hybrid setups—such as using a strong cloud model for planning and verification while delegating coding and command execution to a local or faster model.
+
+Features
+
+Strict role separation: The Orchestrator runs in read-only mode and cannot modify files or execute shell commands; the Worker has the full coding toolset but cannot spawn subagents.
+
+Composer worker-model selector: A compact menu next to the main model selector lets you pick a separate model for new workers (or inherit the orchestrator's model).
+
+Worker context indicator: A ring and percentage showing remaining context for the active or most recent worker, with a per-worker token breakdown on hover.
+
+Built-in localization: Supports English, Russian, and Chinese UI copy.
+
+Presets
+
+Orchestrator (orchestrator)
+
+Plans the work, breaks down tasks, delegates implementation to workers, verifies results, and delivers the final report.
+
+Available: Read-only file access and workspace search (tool-fs read-only, tool-fs-search), subagent delegation and control (subagent, tool-subagent-control), clarifying questions (ask_user_question), task list (todo), result presentation (present), and context compaction.
+
+Restricted: No file writing/editing and no shell execution.
+
+Worker (worker)
+
+Executes delegated tasks and returns results automatically to the Orchestrator.
+
+Available: Full filesystem and search access, bash / PowerShell (OS-dependent), background jobs (tool-jobs), web search and fetch (tool-web), document tools (tool-document), skills (tool-skill), task list (todo), time context (time-context), and context compaction.
+
+Restricted: Cannot delegate to other agents or ask the user directly.
+
+Installation
+
+Clone or download this repository.
+
+Add the bundle directory as a local plugin in DeepSeek Harness (requires dsh ^0.3.0-rc.2).
+
+Restart or refresh your session to load the presets and composer controls.
+
+Usage
+
+Start a new session and select the Orchestrator preset (optionally set it as default in Settings → General).
+
+Choose your main model for the Orchestrator in the composer, and use the adjacent Worker selector to pick a model for new workers (e.g., a local model or Same as orchestrator).
+
+Before delegating, enable the required access mode on the orchestrator session—child permissions are inherited and fixed when a worker starts.
+
+Send your task to the orchestrator. It will call subagent to launch a worker with the full task prompt, verify the outcome, and report back.
+
+Worker Context Indicator
+
+Next to the Worker model selector in a root session, a small ring and percentage display the remaining context of the active (or most recent) worker. Hovering over it lists all direct workers in the session with their remaining percentage and approximate token counts.
+
+Reads the contextPressure projection of each worker session.
+
+Appears once a worker reports token usage and a context window (for local providers, make sure the context window size is configured in DSH model settings).
+
+Hidden in child sessions and in chat / minimal presets.
+
+Limitations
+
+Profile-wide worker model: The composer selector updates the Host's Default Subagent model (subagent-model-selection-settings). Changes apply to all new workers across sessions, while existing workers keep their original model.
+
+Permissions fixed at launch: Enable the access mode the worker needs on the orchestrator session before delegating.
+
+No nested delegation: Workers cannot spawn subagents or call ask_user_question; questions and blockers are returned to the orchestrator.
+
+Preset editing: Presets are configured in cordis.patch.yml within this bundle (the Web preset page is read-only).
