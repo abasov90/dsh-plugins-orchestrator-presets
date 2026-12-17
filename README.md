@@ -28,7 +28,7 @@ Worker (worker)
 
 Executes delegated tasks and returns results automatically to the Orchestrator.
 
-Available: Full filesystem and search access, bash / PowerShell (OS-dependent), background jobs (tool-jobs), web search and fetch (tool-web), document tools (tool-document), skills (tool-skill), task list (todo), time context (time-context), and context compaction.
+Available: Full filesystem and search access, bash / PowerShell (OS-dependent), background jobs (tool-jobs), web search and fetch (tool-web), skills (tool-skill), task list (todo), time context (time-context), and context compaction.
 
 Restricted: Cannot delegate to other agents or ask the user directly.
 

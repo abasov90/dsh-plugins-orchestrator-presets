@@ -122,8 +122,6 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: tool-document
-            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:
