@@ -67,6 +67,32 @@
             config:
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
+                # The unsloth routes are 32,000-token models. Override only
+                # those routes so large-window cloud models keep the package
+                # defaults (65,536-token headroom and summary cap).
+                # For W=32,000, O=0: trigger = min(0.8 * W, W - 4,096) =
+                # 25,600 tokens; retained tail = 10% of W = 3,200 tokens.
+                # Keeping the summary cap at 4,096 leaves room in this window.
+                config:
+                  modelPolicies:
+                    - provider: unsloth
+                      model: 'unsloth/Qwen4-35B-A3B-GGUF'
+                      thresholdRatio: 0.8
+                      headroomTokens: 4096
+                      retainRatio: 0.1
+                      maxTokens: 4096
+                    - provider: unsloth
+                      model: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL'
+                      thresholdRatio: 0.8
+                      headroomTokens: 4096
+                      retainRatio: 0.1
+                      maxTokens: 4096
+                    - provider: unsloth
+                      model: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS'
+                      thresholdRatio: 0.8
+                      headroomTokens: 4096
+                      retainRatio: 0.1
+                      maxTokens: 4096
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tool-result-pruner
@@ -131,6 +157,30 @@
             config:
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
+                # Same 32,000-token unsloth policy as the orchestrator block.
+                # The worker's prompt and tool schemas already occupy roughly
+                # 15,000 tokens, so this route needs a small-window policy.
+                # Other, large-window models keep the package defaults.
+                config:
+                  modelPolicies:
+                    - provider: unsloth
+                      model: 'unsloth/Qwen4-35B-A3B-GGUF'
+                      thresholdRatio: 0.8
+                      headroomTokens: 4096
+                      retainRatio: 0.1
+                      maxTokens: 4096
+                    - provider: unsloth
+                      model: 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL'
+                      thresholdRatio: 0.8
+                      headroomTokens: 4096
+                      retainRatio: 0.1
+                      maxTokens: 4096
+                    - provider: unsloth
+                      model: 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS'
+                      thresholdRatio: 0.8
+                      headroomTokens: 4096
+                      retainRatio: 0.1
+                      maxTokens: 4096
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tool-result-pruner

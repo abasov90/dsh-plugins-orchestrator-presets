@@ -30,7 +30,7 @@ Restricted: No file writing/editing and no shell execution.
 
 Worker (worker)
 
-Executes delegated tasks and returns results automatically to the Orchestrator.
+Executes delegated tasks and returns results automatically to the Orchestrator. It is prompted to work within a hard context window of about 32,000 tokens: keep reads targeted and bounded, keep command output quiet, avoid re-reading unchanged files, and stop with a concise handoff if the assigned step will not fit.
 
 Available: Full filesystem and search access, bash / PowerShell (OS-dependent), background jobs (tool-jobs), web search and fetch (tool-web), skills (tool-skill), task list (todo), time context (time-context), and context compaction.
 
@@ -58,9 +58,9 @@ Delegation modes
 
 Open the main model menu in an Orchestrator session and use the Orchestrator delegation switch. It is profile-wide and saved in the bundle's `mode` configuration.
 
-Reuse worker (default, `reuse`) — the latest policy. Codebase discovery is delegated to the worker, and read-only file tools are used only if the worker's report is contradictory. Related steps and follow-ups reuse the same worker via `send_message`; a new worker is spawned only for an unrelated task or when the existing worker's context is nearly full. Delegation prompts are telegraphic bullet lists covering goal, target paths, and the exact verification command, with no code snippets. Worker answers include the verification command and its status plus `git diff --stat`; a successful build/test and a clean, scoped diff-stat are sufficient for acceptance without reading files. The Orchestrator's final reports stay under five concise bullets and its `todo_write` tool is masked.
+Reuse worker (default, `reuse`) — the latest policy. Codebase discovery is delegated to the worker in bounded passes, and read-only file tools are used only if the worker's report is contradictory. Reuse the same worker via `send_message` only for a small follow-up or correction that directly builds on its current step. Start a fresh worker for the next substantial step, after broad discovery or a step with large edits or command output, or when the next step needs different files; pass it a compact handoff with verified facts, changed paths, and the next narrow step. Delegation prompts are short bullet lists covering goal, target paths, relevant facts, and the exact verification command, with no code snippets or logs. Worker answers include the verification command and its status plus `git diff --stat`; a successful build/test and a clean, scoped diff-stat are sufficient for acceptance without reading files. The Orchestrator's final reports stay under five concise bullets and its `todo_write` tool is masked.
 
-Fresh worker per step (previous, `fresh`) — restores the earlier policy. The Orchestrator may inspect files read-only to verify the worker's claims, and `todo_write` is available. The worker still has a small ~84k-token context: work is split into small, atomic steps, only the exact paths for a step are passed, and after a step is verified a fresh worker is started for the next stage. `send_message` is reserved for clarifying or correcting the current step. Worker answers return the result, changed files, checks, and blockers without the strict verification-command and diff-stat format.
+Fresh worker per step (previous, `fresh`) — restores the earlier policy. The Orchestrator may inspect files read-only to verify the worker's claims, and `todo_write` is available. The worker has a hard ~32,000-token context, and its instructions and tool schemas already use much of it: work is split into very small, self-contained steps, only the exact paths and minimum relevant facts for a step are passed, and after a step is verified a fresh worker is started for the next stage. `send_message` is reserved for clarifying or correcting the current step. Worker answers are compact and return the result, changed files, checks, and blockers without the strict verification-command and diff-stat format.
 
 Once a session has been created with this version of the bundle, switching modes updates the active prompts and tool mask from the next model step. Sessions created under an earlier bundle revision keep the prompt and tool composition they started with; start a new Orchestrator session to opt into the switch.
 
@@ -76,6 +76,14 @@ Appears once a worker reports token usage and a context window (for local provid
 
 Hidden in child sessions and outside the Orchestrator preset (Standard, Chat, Minimal, and Worker sessions).
 
+Compaction tuning
+
+Both presets mount `@deepseek-ai/dsh-compaction-basic`, keep its defaults for large-window models, and override the three configured `unsloth` routes through `modelPolicies` in case either preset is switched to one. The overrides use `thresholdRatio: 0.8`, `headroomTokens: 4096`, `retainRatio: 0.1`, and `maxTokens: 4096` for a 32,000-token window. The package default headroom of 65,536 tokens does not fit such a window at all: `W − headroomTokens` is negative, so automatic pressure compaction cannot resolve a positive trigger.
+
+With no per-request `maxTokens` (`O = 0`), the trigger is `floor(min(32000 × 0.8, 32000 − 4096)) = 25600` tokens, the retained tail is `floor(32000 × 0.1) = 3200` tokens, and the summary output cap is 4,096 tokens. The worker's fixed prompt and tool schemas already occupy roughly 15k tokens, leaving little working context; retaining only 3.2k tokens and capping the summary at 4.1k leaves usable room after compaction instead of immediately re-triggering it.
+
+The general trigger is `floor(min(W × thresholdRatio, W − O − headroomTokens))`. If you change a route's `contextWindow`, add a per-request `maxTokens` cap, or configure another worker model, recalculate the override and ensure its retained budget (`(W − O) × retainRatio`, or `retainTokens`) stays below the trigger. The desktop profile declares `contextWindow: 32000` for these `unsloth` routes; DSH uses that value for both compaction and the worker context indicator.
+
 Limitations
 
 Profile-wide worker model: The composer selector updates the Host's Default Subagent model (subagent-model-selection-settings). Changes apply to all new workers across sessions, while existing workers keep their original model.
@@ -90,4 +98,4 @@ Preset editing: Presets are configured in cordis.patch.yml within this bundle (t
 
 Composer width: In an Orchestrator session the Worker selector stretches over the free space after the access chip and yields its own label and model name when space runs out, so the main model name is not collapsed into the icon-only model trigger.
 
-Existing sessions after an update: Prompt and tool changes are applied to new preset revisions. Sessions opened before this bundle update keep their earlier static prompts and tool set; a new Orchestrator session is required once to use the delegation switch.
+Existing sessions after an update: Prompt and tool changes are applied to new preset revisions. Sessions opened before this bundle update keep their earlier static prompts and tool set; start a new Orchestrator session once to use the updated 32,000-token prompts and the delegation switch.
