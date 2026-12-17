@@ -50,6 +50,10 @@ Before delegating, enable the required access mode on the orchestrator sessionâ€
 
 Send your task to the orchestrator. It will call subagent to launch a worker with the full task prompt, verify the outcome, and report back.
 
+Context-aware delegation
+
+The Orchestrator prompt is tuned for a worker context window of about 84k tokens. It breaks large tasks into small, atomic steps, delegates only one narrow step per worker call (one module, script, or file group at a time), and passes only the exact file paths needed for that step rather than asking the worker to explore the whole project. After verifying a step, it starts a fresh worker for the next stage; `send_message` is used with the same worker only to clarify or correct its current step.
+
 Worker Context Indicator
 
 Next to the Worker model selector in an Orchestrator session, a small ring and percentage display the remaining context of the active (or most recent) worker. Hovering over it lists all direct workers in the session with their remaining percentage and approximate token counts.
