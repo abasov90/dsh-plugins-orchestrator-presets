@@ -20,9 +20,9 @@ Presets
 
 Orchestrator (orchestrator)
 
-Plans the work, breaks down tasks, delegates implementation to workers, verifies results, and delivers the final report. Its prompt enforces a single-worker policy: only one worker runs at a time, and the orchestrator waits for the active worker to complete before starting the next stage.
+Plans the work, breaks down tasks, delegates implementation to workers, verifies results, and delivers the final report. Its prompt enforces a single-worker policy: only one worker runs at a time, and the orchestrator waits for the active worker to complete before sending the next step or starting another worker. Related steps and follow-ups reuse the same worker via `send_message`.
 
-Available: Read-only file access and workspace search (tool-fs read-only, tool-fs-search), subagent delegation and control (subagent, tool-subagent-control), clarifying questions (ask_user_question), task list (todo), result presentation (present), and context compaction.
+Available: Read-only file access and workspace search (tool-fs read-only, tool-fs-search), subagent delegation and control (subagent, tool-subagent-control), clarifying questions (ask_user_question), result presentation (present), and context compaction.
 
 Restricted: No file writing/editing and no shell execution.
 
@@ -52,9 +52,11 @@ Before delegating, enable the required access mode on the orchestrator sessionâ€
 
 Send your task to the orchestrator. It will call subagent to launch a worker with the full task prompt, verify the outcome, and report back.
 
-Context-aware delegation
+Delegation and acceptance
 
-The Orchestrator prompt is tuned for a worker context window of about 84k tokens. It breaks large tasks into small, atomic steps, delegates only one narrow step per worker call (one module, script, or file group at a time), and passes only the exact file paths needed for that step rather than asking the worker to explore the whole project. After verifying a step, it starts a fresh worker for the next stage; `send_message` is used with the same worker only to clarify or correct its current step.
+The Orchestrator prompt treats the worker's context window as small (~84k tokens). It breaks work into small, atomic steps and passes only the exact paths needed for the current step. Codebase discovery is delegated to the worker rather than performed by the Orchestrator. Related steps and follow-ups reuse the same worker via `send_message`; a new worker is spawned only for an unrelated task or when the existing worker's context is nearly full.
+
+Delegation prompts are telegraphic bullet lists covering goal, target paths, and the exact verification command, with no code snippets. Worker answers must include the verification command and its status plus `git diff --stat`. For code-change steps, a successful build/test and a clean, scoped diff-stat are sufficient for acceptance without reading files. The Orchestrator uses read-only tools only when the worker's report is contradictory, and its final user reports stay under five concise bullets.
 
 Delegation is serialized: the bundle's `maxActiveSubagents: 1` on the Host `subagent` plugin means only one worker can be live at a time â€” a second spawn is rejected by the runtime until the current worker finishes. Note that because this limit is set on the Host plugin rather than inside the preset, it applies to the whole profile, not only Orchestrator sessions; it is a compositional default you can override in your plugin settings.
 
