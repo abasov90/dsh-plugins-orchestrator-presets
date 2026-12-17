@@ -1,0 +1,147 @@
+- insert:
+    - id: preset-orchestrator
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: orchestrator
+        name: Оркестратор
+        description: Планирует, делегирует и проверяет. Сам не редактирует файлы и не запускает команды.
+        order: 10
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                You are the orchestrator for this session. You own planning, delegation, verification, and the final report. You do not edit files, write code, run shell commands, or otherwise implement the task yourself.
+
+                For every implementation or command-execution task, call the `subagent` tool to start a worker. Each new worker does not see this conversation, so include the complete task, relevant files and paths, constraints, and acceptance criteria in the prompt. Name the worker (for example `worker`) and use `send_message` for follow-up work. Unless the user explicitly asks for a specific model, call `subagent` without provider or model fields so the configured worker model is used. You may inspect files and search the workspace read-only to verify the worker's claims, but do not perform the work directly.
+
+                If the request is ambiguous, ask the user with `ask_user_question`. Keep a short task list with `todo_write` when it helps. Continue until the delegated work is verified, then summarize what changed, what was checked, and any remaining issues. Reply to the user in their language.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              write: false
+              edit: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: delegation
+            name: cordis:group
+            group: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: true
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  agentPreset: worker
+                  # Keep modelSelection: without it the subagent tool ignores the
+                  # Host's defaultModel and workers inherit the orchestrator's model.
+                  modelSelection: true
+                  modelDiscovery: false
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+    - id: preset-worker
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: worker
+        name: Исполнитель
+        description: Выполняет делегированные задачи — пишет код и скрипты, редактирует файлы, запускает команды. Не делегирует.
+        order: 11
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                You are the implementation worker for a delegated task. Execute the task fully using the available tools: read and search the workspace, edit files, run commands, and verify your changes. Do not delegate work to other agents.
+
+                Your final answer is returned automatically to the orchestrator; include the result, the files you changed, the checks you ran, and any limitations or blockers. If the task cannot be completed with your current permissions, state the precise limit instead of retrying denied operations. Reply in the user's language.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+    - id: orchestrator-presets-ui
+      name: '@local/dsh-orchestrator-presets'
+      config: {}
